@@ -96,6 +96,13 @@ const GLOBAL_STATE_FIELDS = {
 	dismissedBanners: { default: [] as Array<{ bannerId: string; dismissedAt: number }> },
 	// Path to worktree that should auto-open Cline sidebar when launched
 	worktreeAutoOpenPath: { default: undefined as string | undefined },
+	// Epoch-ms timestamps of the last explicit plan/act provider selection.
+	// Written by StateManager whenever plan/actModeApiProvider changes, and used
+	// by the startup reconciliation guard to decide which store holds the
+	// newest coherent provider selection when globalState.json and
+	// providers.json disagree (e.g. after a mid-write crash).
+	planModeApiProviderSelectedAt: { default: undefined as number | undefined },
+	actModeApiProviderSelectedAt: { default: undefined as number | undefined },
 } satisfies FieldDefinitions
 
 // Fields that map directly to ApiHandlerOptions in @shared/api.ts

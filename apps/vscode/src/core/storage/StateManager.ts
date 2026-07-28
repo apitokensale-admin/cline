@@ -102,6 +102,12 @@ export class StateManager {
 	private pendingWorkspaceState = new Set<LocalStateKey>()
 	private persistenceTimeout: NodeJS.Timeout | null = null
 	private readonly PERSISTENCE_DELAY_MS = 500
+	// When true, the next scheduled persistence runs immediately instead of
+	// debounced. Set when a crash-critical key (provider/model selection) is
+	// written: those must reach disk before a window reload/crash can occur,
+	// otherwise the in-memory selection silently reverts to a stale value on
+	// the next launch (see the plan/act provider corruption in ENG-2332).
+	private pendingCriticalWrite = false
 	private taskHistoryWatcher: FSWatcher | null = null
 
 	// Callback for persistence errors
@@ -179,6 +185,8 @@ export class StateManager {
 			throw new Error(STATE_MANAGER_NOT_INITIALIZED)
 		}
 
+		this.trackCriticalSelectionWrite({ [key]: value })
+
 		// Update cache immediately for instant access
 		this.globalStateCache[key] = value
 
@@ -195,6 +203,8 @@ export class StateManager {
 			throw new Error(STATE_MANAGER_NOT_INITIALIZED)
 		}
 
+		this.trackCriticalSelectionWrite(updates)
+
 		// Update cache in one go
 		// Using object.assign to because typescript is not able to infer the type of the updates object when using Object.entries
 		Object.assign(this.globalStateCache, updates)
@@ -206,6 +216,42 @@ export class StateManager {
 
 		// Schedule debounced persistence
 		this.scheduleDebouncedPersistence()
+	}
+
+	/**
+	 * Provider/model selection keys must never sit in the debounce window: a
+	 * window crash or reload inside that window silently reverts the user's
+	 * selection to whatever was last on disk. Detect changed selection keys
+	 * BEFORE the cache is updated, stamp the per-mode selection timestamp used
+	 * by the startup reconciliation guard, and mark the pending batch for
+	 * immediate persistence.
+	 */
+	private trackCriticalSelectionWrite(updates: Partial<GlobalStateAndSettings>): void {
+		for (const [key, value] of Object.entries(updates)) {
+			if (!StateManager.isCriticalSelectionKey(key)) {
+				continue
+			}
+			if (this.globalStateCache[key as GlobalStateAndSettingsKey] === value) {
+				continue
+			}
+			this.pendingCriticalWrite = true
+			if (key === "planModeApiProvider" || key === "actModeApiProvider") {
+				const timestampKey =
+					key === "planModeApiProvider" ? "planModeApiProviderSelectedAt" : "actModeApiProviderSelectedAt"
+				this.globalStateCache[timestampKey] = Date.now()
+				this.pendingGlobalState.add(timestampKey)
+			}
+		}
+	}
+
+	/**
+	 * Keys whose writes are persisted immediately (write-through) instead of
+	 * debounced. Covers the per-mode provider/model selection fields (all
+	 * `planMode*`/`actMode*` keys), the active mode, and the plan/act split
+	 * toggle.
+	 */
+	private static isCriticalSelectionKey(key: string): boolean {
+		return key === "mode" || key === "planActSeparateModelsSetting" || key.startsWith("planMode") || key.startsWith("actMode")
 	}
 
 	private setRemoteConfigState(updates: Partial<GlobalStateAndSettings>): void {
@@ -666,6 +712,7 @@ export class StateManager {
 		this.pendingSecrets.clear()
 		this.pendingWorkspaceState.clear()
 		this.pendingTaskState.clear()
+		this.pendingCriticalWrite = false
 
 		this.globalStateCache = {} as GlobalStateAndSettings
 		this.secretsCache = {} as Secrets
@@ -723,12 +770,27 @@ export class StateManager {
 	}
 
 	/**
-	 * Schedule debounced persistence - simple timeout-based persistence
+	 * Schedule debounced persistence - simple timeout-based persistence.
+	 *
+	 * Batches containing crash-critical keys (provider/model selection) skip
+	 * the debounce entirely: the backing file stores write synchronously, so
+	 * persisting now guarantees the selection is on disk before control
+	 * returns to the event loop, where a reload/crash could kill the process.
 	 */
 	private scheduleDebouncedPersistence(): void {
 		// Clear existing timeout if one is pending
 		if (this.persistenceTimeout) {
 			clearTimeout(this.persistenceTimeout)
+			this.persistenceTimeout = null
+		}
+
+		if (this.pendingCriticalWrite) {
+			this.pendingCriticalWrite = false
+			this.persistPendingState().catch((error) => {
+				Logger.error("[StateManager] Failed to persist critical state write:", error)
+				this.onPersistenceError?.({ error: error })
+			})
+			return
 		}
 
 		// Schedule a new timeout to persist pending changes

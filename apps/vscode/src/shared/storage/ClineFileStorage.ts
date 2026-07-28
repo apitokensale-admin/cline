@@ -103,11 +103,15 @@ export class ClineFileStorage<T = any> extends ClineSyncStorage<T> {
 function atomicWriteFileSync(filePath: string, data: string, mode?: fs.Mode | undefined): void {
 	const tmpPath = `${filePath}.tmp.${Date.now()}.${Math.random().toString(36).substring(7)}.json`
 	try {
-		fs.writeFileSync(tmpPath, data, {
-			flag: "wx",
-			encoding: "utf-8",
-			mode,
-		})
+		// Write + fsync the temp file before the rename so the data is durable
+		// even across an OS-level crash; the rename then atomically publishes it.
+		const fd = fs.openSync(tmpPath, "wx", mode)
+		try {
+			fs.writeFileSync(fd, data, { encoding: "utf-8" })
+			fs.fsyncSync(fd)
+		} finally {
+			fs.closeSync(fd)
+		}
 		// Rename temp file to target (atomic in most cases)
 		fs.renameSync(tmpPath, filePath)
 	} catch (error) {
