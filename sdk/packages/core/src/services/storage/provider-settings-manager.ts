@@ -1,7 +1,10 @@
 import {
 	chmodSync,
+	closeSync,
 	existsSync,
+	fsyncSync,
 	mkdirSync,
+	openSync,
 	readFileSync,
 	renameSync,
 	rmSync,
@@ -121,16 +124,23 @@ export class ProviderSettingsManager {
 		if (!existsSync(dir)) {
 			mkdirSync(dir, { recursive: true, mode: 0o700 });
 		}
-		// Stage to a pid-unique temp file and rename into place. Concurrent
-		// Cline processes (CLI, extension, hub) share this file; a bare
-		// writeFileSync lets readers catch a partial file, which read() treats
-		// as empty settings — indistinguishable from being logged out.
+		// Stage to a pid-unique temp file, fsync it, and rename into place.
+		// Concurrent Cline processes (CLI, extension, hub) share this file; a
+		// bare writeFileSync lets readers catch a partial file, which read()
+		// treats as empty settings — indistinguishable from being logged out.
+		// The fsync makes the staged bytes durable before the rename publishes
+		// them, so a crash can never surface a truncated providers.json.
 		const tempPath = `${this.filePath}.${process.pid}.tmp`;
 		try {
-			writeFileSync(tempPath, `${JSON.stringify(normalized, null, 2)}\n`, {
-				encoding: "utf8",
-				mode: 0o600,
-			});
+			const fd = openSync(tempPath, "w", 0o600);
+			try {
+				writeFileSync(fd, `${JSON.stringify(normalized, null, 2)}\n`, {
+					encoding: "utf8",
+				});
+				fsyncSync(fd);
+			} finally {
+				closeSync(fd);
+			}
 			renameSync(tempPath, this.filePath);
 		} catch (error) {
 			rmSync(tempPath, { force: true });
