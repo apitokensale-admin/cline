@@ -1,9 +1,10 @@
 import { Mode } from "@shared/storage/types"
-import { useExtensionState } from "@/context/ExtensionStateContext"
-import { useDynamicProviderSelection } from "@/hooks/useDynamicProviderSelection"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import { HuggingFaceModelPicker } from "../HuggingFaceModelPicker"
-import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "huggingface"
 
 /**
  * Props for the HuggingFaceProvider component
@@ -18,17 +19,19 @@ interface HuggingFaceProviderProps {
  * The Hugging Face provider configuration component
  */
 export const HuggingFaceProvider = ({ showModelOptions, isPopup, currentMode }: HuggingFaceProviderProps) => {
-	const { apiConfiguration } = useExtensionState()
-	const { handleFieldChange } = useApiConfigurationHandlers()
-
-	// Get the normalized configuration
-	const { selectedModelId, selectedModelInfo } = useDynamicProviderSelection("huggingface", apiConfiguration, currentMode)
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Hugging Face",
+		write,
+	})
 
 	return (
 		<div>
 			<DebouncedTextField
-				initialValue={apiConfiguration?.huggingFaceApiKey || ""}
-				onChange={(value) => handleFieldChange("huggingFaceApiKey", value)}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				placeholder="Enter API Key..."
 				style={{ width: "100%" }}
 				type="password">

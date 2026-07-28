@@ -66,6 +66,13 @@ export const ApiKeyField = ({
 			<VSCodeTextField
 				onBlur={() => {
 					isFocusedRef.current = false
+					// If the masked initial value changed while the field was
+					// focused (e.g. the provider config finished loading) and the
+					// user made no edit, sync now so the stored key is not
+					// displayed as empty.
+					if (!hasPendingUserEditRef.current) {
+						setLocalValue(prevInitialValueRef.current)
+					}
 				}}
 				onFocus={() => {
 					isFocusedRef.current = true

@@ -2,11 +2,15 @@ import { UpdateApiConfigurationRequestNew } from "@shared/proto/index.cline"
 import { Mode } from "@shared/storage/types"
 import { VSCodeDropdown, VSCodeOption } from "@vscode/webview-ui-toolkit/react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { useStaticProviderSelection } from "@/hooks/useStaticProviderSelection"
 import { ModelsServiceClient } from "@/services/grpc-client"
 import { ApiKeyField } from "../common/ApiKeyField"
 import { ModelInfoView } from "../common/ModelInfoView"
 import { DropdownContainer, ModelSelector } from "../common/ModelSelector"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "moonshot"
 
 /**
  * Props for the MoonshotProvider component
@@ -25,10 +29,17 @@ export const MoonshotProvider = ({ showModelOptions, isPopup, currentMode }: Moo
 
 	// Get the normalized configuration
 	const { models, selectedModelId, selectedModelInfo, hideUsageCost } = useStaticProviderSelection(
-		"moonshot",
+		PROVIDER_ID,
 		apiConfiguration,
 		currentMode,
 	)
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Moonshot",
+		write,
+	})
 
 	return (
 		<div>
@@ -62,19 +73,8 @@ export const MoonshotProvider = ({ showModelOptions, isPopup, currentMode }: Moo
 			</DropdownContainer>
 			<ApiKeyField
 				helpText="This key is stored locally and only used to make API requests from this extension."
-				initialValue={apiConfiguration?.moonshotApiKey || ""}
-				onChange={async (value) => {
-					await ModelsServiceClient.updateApiConfiguration(
-						UpdateApiConfigurationRequestNew.create({
-							updates: {
-								secrets: {
-									moonshotApiKey: value,
-								},
-							},
-							updateMask: ["secrets.moonshotApiKey"],
-						}),
-					)
-				}}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				providerName="Moonshot"
 				signupUrl={
 					apiConfiguration?.moonshotApiLine === "china"

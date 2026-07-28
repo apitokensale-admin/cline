@@ -4,11 +4,15 @@ import { Mode } from "@shared/storage/types"
 import { VSCodeButton, VSCodeCheckbox } from "@vscode/webview-ui-toolkit/react"
 import { useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { AccountServiceClient } from "@/services/grpc-client"
 import { ApiKeyField } from "../common/ApiKeyField"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import RequestyModelPicker from "../RequestyModelPicker"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "requesty"
 
 /**
  * Props for the RequestyProvider component
@@ -27,6 +31,13 @@ export const RequestyProvider = ({ showModelOptions, isPopup, currentMode }: Req
 	const { handleFieldChange } = useApiConfigurationHandlers()
 
 	const [requestyEndpointSelected, setRequestyEndpointSelected] = useState(!!apiConfiguration?.requestyBaseUrl)
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, hasStoredApiKey, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Requesty",
+		write,
+	})
 
 	const resolvedUrl = toRequestyServiceUrl(apiConfiguration?.requestyBaseUrl, "app")
 	const apiKeyUrl = resolvedUrl != null ? new URL("api-keys", resolvedUrl).toString() : undefined
@@ -34,12 +45,12 @@ export const RequestyProvider = ({ showModelOptions, isPopup, currentMode }: Req
 	return (
 		<div style={{ display: "flex", flexDirection: "column" }}>
 			<ApiKeyField
-				initialValue={apiConfiguration?.requestyApiKey || ""}
-				onChange={(value) => handleFieldChange("requestyApiKey", value)}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				providerName="Requesty"
 				signupUrl={apiKeyUrl}
 			/>
-			{!apiConfiguration?.requestyApiKey && (
+			{!hasStoredApiKey && (
 				<VSCodeButton
 					appearance="secondary"
 					onClick={async () => {

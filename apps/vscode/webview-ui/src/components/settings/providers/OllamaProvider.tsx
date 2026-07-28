@@ -57,6 +57,7 @@ export const OllamaProvider = ({ showModelOptions, isPopup, currentMode }: Ollam
 	})
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
+		providerId: "ollama",
 		providerName: "Ollama",
 		write,
 	})

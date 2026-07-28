@@ -1,8 +1,10 @@
 import { Mode } from "@shared/storage/types"
-import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import BasetenModelPicker from "../BasetenModelPicker"
 import { ApiKeyField } from "../common/ApiKeyField"
-import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "baseten"
 
 /**
  * Props for the BasetenProvider component
@@ -17,14 +19,19 @@ interface BasetenProviderProps {
  * The Baseten provider configuration component
  */
 export const BasetenProvider = ({ showModelOptions, isPopup, currentMode }: BasetenProviderProps) => {
-	const { apiConfiguration } = useExtensionState()
-	const { handleFieldChange } = useApiConfigurationHandlers()
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Baseten",
+		write,
+	})
 
 	return (
 		<div>
 			<ApiKeyField
-				initialValue={apiConfiguration?.basetenApiKey || ""}
-				onChange={(value) => handleFieldChange("basetenApiKey", value)}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				providerName="Baseten"
 				signupUrl="https://app.baseten.co/settings/api_keys"
 			/>

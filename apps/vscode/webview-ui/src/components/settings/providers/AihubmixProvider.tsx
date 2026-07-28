@@ -4,11 +4,15 @@ import { Mode } from "@shared/storage/types"
 import { useEffect, useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useDynamicProviderSelection } from "@/hooks/useDynamicProviderSelection"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { ModelsServiceClient } from "@/services/grpc-client"
 import { ApiKeyField } from "../common/ApiKeyField"
 import { ModelInfoView } from "../common/ModelInfoView"
 import { ModelSelector } from "../common/ModelSelector"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "aihubmix"
 
 /**
  * Props for the AIhubmixProvider component
@@ -24,8 +28,15 @@ interface AIhubmixProviderProps {
  */
 export const AIhubmixProvider = ({ showModelOptions, isPopup, currentMode }: AIhubmixProviderProps) => {
 	const { apiConfiguration } = useExtensionState()
-	const { handleFieldChange, handleModeFieldChange, handleModeFieldsChange } = useApiConfigurationHandlers()
-	const { selectedModelId, selectedModelInfo } = useDynamicProviderSelection("aihubmix", apiConfiguration, currentMode)
+	const { handleModeFieldChange, handleModeFieldsChange } = useApiConfigurationHandlers()
+	const { selectedModelId, selectedModelInfo } = useDynamicProviderSelection(PROVIDER_ID, apiConfiguration, currentMode)
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "AIhubmix",
+		write,
+	})
 
 	const [models, setModels] = useState<Record<string, ModelInfo>>({})
 
@@ -82,8 +93,8 @@ export const AIhubmixProvider = ({ showModelOptions, isPopup, currentMode }: AIh
 		<div>
 			<ApiKeyField
 				helpText="Now request 10% discount!"
-				initialValue={apiConfiguration?.aihubmixApiKey || ""}
-				onChange={(value) => handleFieldChange("aihubmixApiKey", value)}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				providerName="AIhubmix"
 				signupUrl="https://console.aihubmix.com/token"
 			/>

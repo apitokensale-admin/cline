@@ -62,6 +62,7 @@ export const AnthropicProvider = ({ showModelOptions, isPopup, currentMode }: An
 	})
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
 		providerName: "Anthropic",
 		write,
 	})

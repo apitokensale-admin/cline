@@ -60,6 +60,7 @@ export const ZAiProvider = ({ showModelOptions, isPopup, currentMode }: ZAiProvi
 	const selectedEntrypoint = config?.apiLine || apiConfiguration?.zaiApiLine || "international"
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
 		providerName: "Z AI",
 		write,
 	})
@@ -110,7 +111,7 @@ export const ZAiProvider = ({ showModelOptions, isPopup, currentMode }: ZAiProvi
 				. Otherwise, choose api.z.ai.
 			</p>
 			<ApiKeyField
-				initialValue={savedApiKeyMask || apiConfiguration?.zaiApiKey || ""}
+				initialValue={savedApiKeyMask}
 				onChange={handleApiKeyChange}
 				providerName="Z AI"
 				signupUrl={

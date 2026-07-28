@@ -1,8 +1,10 @@
 import { Mode } from "@shared/storage/types"
-import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { ApiKeyField } from "../common/ApiKeyField"
 import GroqModelPicker from "../GroqModelPicker"
-import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "groq"
 
 /**
  * Props for the GroqProvider component
@@ -17,14 +19,19 @@ interface GroqProviderProps {
  * The Groq provider configuration component
  */
 export const GroqProvider = ({ showModelOptions, isPopup, currentMode }: GroqProviderProps) => {
-	const { apiConfiguration } = useExtensionState()
-	const { handleFieldChange } = useApiConfigurationHandlers()
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Groq",
+		write,
+	})
 
 	return (
 		<div>
 			<ApiKeyField
-				initialValue={apiConfiguration?.groqApiKey || ""}
-				onChange={(value) => handleFieldChange("groqApiKey", value)}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				providerName="Groq"
 				signupUrl="https://console.groq.com/keys"
 			/>

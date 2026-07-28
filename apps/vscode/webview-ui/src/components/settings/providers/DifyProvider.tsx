@@ -1,11 +1,14 @@
 import { Mode } from "@shared/storage/types"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useDynamicProviderSelection } from "@/hooks/useDynamicProviderSelection"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { ApiKeyField } from "../common/ApiKeyField"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import { ModelInfoView } from "../common/ModelInfoView"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
-import { useDebouncedInput } from "../utils/useDebouncedInput"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "dify"
 
 interface DifyProviderProps {
 	showModelOptions: boolean
@@ -16,18 +19,16 @@ interface DifyProviderProps {
 export const DifyProvider = ({ showModelOptions, isPopup, currentMode }: DifyProviderProps) => {
 	const { apiConfiguration } = useExtensionState()
 	const { handleFieldChange } = useApiConfigurationHandlers()
-
-	// Use debounced input for proper state management
-	const [baseUrlValue, setBaseUrlValue] = useDebouncedInput(apiConfiguration?.difyBaseUrl || "", (value) =>
-		handleFieldChange("difyBaseUrl", value),
-	)
-
-	const [apiKeyValue, setApiKeyValue] = useDebouncedInput(apiConfiguration?.difyApiKey || "", (value) =>
-		handleFieldChange("difyApiKey", value),
-	)
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Dify",
+		write,
+	})
 
 	// Get the normalized configuration
-	const { selectedModelId, selectedModelInfo } = useDynamicProviderSelection("dify", apiConfiguration, currentMode)
+	const { selectedModelId, selectedModelInfo } = useDynamicProviderSelection(PROVIDER_ID, apiConfiguration, currentMode)
 
 	return (
 		<div>
@@ -43,13 +44,7 @@ export const DifyProvider = ({ showModelOptions, isPopup, currentMode }: DifyPro
 					<span style={{ fontWeight: 500 }}>Base URL</span>
 				</DebouncedTextField>
 
-				<ApiKeyField
-					initialValue={apiConfiguration?.difyApiKey || ""}
-					onChange={(value) => {
-						handleFieldChange("difyApiKey", value)
-					}}
-					providerName="Dify"
-				/>
+				<ApiKeyField initialValue={savedApiKeyMask} onChange={handleApiKeyChange} providerName="Dify" />
 
 				<div style={{ fontSize: "12px", color: "var(--vscode-descriptionForeground)", marginTop: "5px" }}>
 					<p>

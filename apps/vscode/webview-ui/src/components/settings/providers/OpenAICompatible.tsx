@@ -275,6 +275,7 @@ export const OpenAICompatibleProvider = ({
 			latestOpenAiApiKeyRef.current = apiKey
 			debouncedRefreshOpenAiModels(latestOpenAiBaseUrlRef.current, apiKey)
 		},
+		providerId,
 		providerName: "OpenAI Compatible",
 		write,
 	})

@@ -1,9 +1,11 @@
 import { Mode } from "@shared/storage/types"
 import { VSCodeLink } from "@vscode/webview-ui-toolkit/react"
-import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { DebouncedTextField } from "../common/DebouncedTextField"
-import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
 import VercelModelPicker from "../VercelModelPicker"
+
+const PROVIDER_ID = "vercel-ai-gateway"
 
 /**
  * Props for the VercelAIGatewayProvider component
@@ -18,15 +20,20 @@ interface VercelAIGatewayProviderProps {
  * The Vercel AI Gateway provider configuration component
  */
 export const VercelAIGatewayProvider = ({ showModelOptions, isPopup, currentMode }: VercelAIGatewayProviderProps) => {
-	const { apiConfiguration } = useExtensionState()
-	const { handleFieldChange } = useApiConfigurationHandlers()
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, hasStoredApiKey, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Vercel AI Gateway",
+		write,
+	})
 
 	return (
 		<div>
 			<div>
 				<DebouncedTextField
-					initialValue={apiConfiguration?.vercelAiGatewayApiKey || ""}
-					onChange={(value) => handleFieldChange("vercelAiGatewayApiKey", value)}
+					initialValue={savedApiKeyMask}
+					onChange={handleApiKeyChange}
 					placeholder="Enter API Key..."
 					style={{ width: "100%" }}
 					type="password">
@@ -39,7 +46,7 @@ export const VercelAIGatewayProvider = ({ showModelOptions, isPopup, currentMode
 						color: "var(--vscode-descriptionForeground)",
 					}}>
 					This key is stored locally and only used to make API requests from this extension.
-					{!apiConfiguration?.vercelAiGatewayApiKey && (
+					{!hasStoredApiKey && (
 						<>
 							{" "}
 							You can get a Vercel AI Gateway API key by{" "}

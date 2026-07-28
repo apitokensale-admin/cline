@@ -3,10 +3,13 @@ import { Mode } from "@shared/storage/types"
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
 import { useEffect } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { AccountServiceClient } from "@/services/grpc-client"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import HicapModelPicker from "../HicapModelPicker"
-import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "hicap"
 
 /**
  * Props for the HicapProvider component
@@ -22,7 +25,18 @@ interface HicapProviderProps {
  */
 export const HicapProvider = ({ showModelOptions, isPopup, currentMode }: HicapProviderProps) => {
 	const { apiConfiguration, refreshHicapModels } = useExtensionState()
-	const { handleFieldChange } = useApiConfigurationHandlers()
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, hasStoredApiKey, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		onApiKeyChange: (apiKey) => {
+			if (apiKey.length === 32) {
+				refreshHicapModels()
+			}
+		},
+		providerId: PROVIDER_ID,
+		providerName: "Hicap",
+		write,
+	})
 
 	useEffect(() => {
 		if (apiConfiguration?.hicapApiKey && apiConfiguration?.hicapApiKey.length === 32) {
@@ -34,13 +48,8 @@ export const HicapProvider = ({ showModelOptions, isPopup, currentMode }: HicapP
 		<div>
 			<div>
 				<DebouncedTextField
-					initialValue={apiConfiguration?.hicapApiKey || ""}
-					onChange={(value) => {
-						handleFieldChange("hicapApiKey", value)
-						if (value.length === 32) {
-							refreshHicapModels()
-						}
-					}}
+					initialValue={savedApiKeyMask}
+					onChange={handleApiKeyChange}
 					placeholder="Enter API Key..."
 					style={{ width: "100%" }}
 					type="password">
@@ -56,7 +65,7 @@ export const HicapProvider = ({ showModelOptions, isPopup, currentMode }: HicapP
 					</div>
 				</DebouncedTextField>
 
-				{!apiConfiguration?.hicapApiKey && (
+				{!hasStoredApiKey && (
 					<VSCodeButton
 						appearance="secondary"
 						onClick={async () => {

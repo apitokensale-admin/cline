@@ -63,6 +63,7 @@ export const XaiProvider = ({ showModelOptions, isPopup, currentMode }: XaiProvi
 	const [reasoningEffortSelected, setReasoningEffortSelected] = useState(!!modeFields.reasoningEffort)
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
 		providerName: "X AI",
 		write,
 	})
@@ -99,7 +100,7 @@ export const XaiProvider = ({ showModelOptions, isPopup, currentMode }: XaiProvi
 		<div>
 			<div>
 				<ApiKeyField
-					initialValue={savedApiKeyMask || apiConfiguration?.xaiApiKey || ""}
+					initialValue={savedApiKeyMask}
 					onChange={handleApiKeyChange}
 					providerName="X AI"
 					signupUrl="https://x.ai"

@@ -59,6 +59,7 @@ export const GenericProviderSettings = ({
 
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
+		providerId,
 		providerName,
 		write,
 	})

@@ -51,6 +51,9 @@ function toWriteProviderConfigPatch(patch: ProviderConfigWritePatch): WriteProvi
 	})
 }
 
+const READ_RETRY_LIMIT = 4
+const READ_RETRY_BASE_DELAY_MS = 300
+
 export function useProviderConfig(providerId: ProviderId) {
 	const [config, setConfig] = useState<ProviderConfigResponse | undefined>(undefined)
 
@@ -60,9 +63,32 @@ export function useProviderConfig(providerId: ProviderId) {
 		return response
 	}, [providerId])
 
+	// The initial read can fail transiently (e.g. the host is still
+	// initializing right after a window reload). Without a retry, `config`
+	// would stay undefined forever and dependent UI (like the masked API key
+	// display) would render as if nothing were stored.
 	useEffect(() => {
-		void read()
-	}, [read])
+		let disposed = false
+		let retryTimeout: ReturnType<typeof setTimeout> | undefined
+
+		const attempt = (retriesLeft: number, delayMs: number) => {
+			read().catch((err) => {
+				console.error(`Failed to read ${providerId} provider config:`, err)
+				if (!disposed && retriesLeft > 0) {
+					retryTimeout = setTimeout(() => attempt(retriesLeft - 1, delayMs * 2), delayMs)
+				}
+			})
+		}
+
+		attempt(READ_RETRY_LIMIT, READ_RETRY_BASE_DELAY_MS)
+
+		return () => {
+			disposed = true
+			if (retryTimeout !== undefined) {
+				clearTimeout(retryTimeout)
+			}
+		}
+	}, [read, providerId])
 
 	const write = useCallback(
 		async (patch: ProviderConfigWritePatch) => {

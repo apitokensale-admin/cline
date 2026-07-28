@@ -49,6 +49,7 @@ export const LiteLlmProvider = ({ showModelOptions, isPopup, currentMode }: Lite
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
 		canWrite: config !== undefined,
+		providerId: LITELLM_PROVIDER_ID,
 		providerName: "LiteLLM",
 		write,
 	})

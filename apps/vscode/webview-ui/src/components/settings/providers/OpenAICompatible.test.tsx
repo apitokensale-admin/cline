@@ -223,6 +223,31 @@ describe("OpenAICompatibleProvider", () => {
 		expect(screen.getByLabelText("OpenAI Compatible API key")).toHaveValue("••••••••••••")
 	})
 
+	it("shows the stored key as a mask on the plan tab after a fresh mount", async () => {
+		render(<OpenAICompatibleProvider currentMode="plan" providerId="custom-openai" showModelOptions={false} />)
+		await act(async () => {})
+
+		expect(screen.getByLabelText("OpenAI Compatible API key")).toHaveValue("••••••••••••")
+	})
+
+	it("masks a key stored only in the legacy secret slot while the provider config read is pending", async () => {
+		mocks.useExtensionState.mockReturnValue({
+			apiConfiguration: { openAiApiKey: "sk-oai-compat-legacy" },
+			remoteConfigSettings: undefined,
+		})
+		mocks.useProviderConfig.mockReturnValue({
+			config: undefined,
+			commitSelection: mocks.commitSelection,
+			write: mocks.write,
+		})
+
+		render(<OpenAICompatibleProvider currentMode="act" providerId="openai" showModelOptions={false} />)
+		await act(async () => {})
+
+		expect(screen.getByLabelText("OpenAI Compatible API key")).toHaveValue("•".repeat("sk-oai-compat-legacy".length))
+		expect(mocks.write).not.toHaveBeenCalled()
+	})
+
 	it("writes a newly entered API key without echoing a stored key into config", async () => {
 		renderProvider()
 		await act(async () => {})

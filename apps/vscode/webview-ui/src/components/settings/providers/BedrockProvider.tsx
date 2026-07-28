@@ -97,12 +97,16 @@ export const BedrockProvider = ({ showModelOptions, isPopup, currentMode }: Bedr
 		awsAuthentication ?? (config?.apiKeyLength ? "apikey" : config?.aws?.profile ? "profile" : "credentials")
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
+		providerId: "bedrock",
 		providerName: "Bedrock",
 		write,
 	})
-	const accessKeyMask = getSavedApiKeyMask(config?.aws?.accessKeyLength)
-	const secretKeyMask = getSavedApiKeyMask(config?.aws?.secretKeyLength)
-	const sessionTokenMask = getSavedApiKeyMask(config?.aws?.sessionTokenLength)
+	// Fall back to the legacy secret slot lengths in the pushed webview state
+	// while (or if) the provider-config read has not supplied the redacted
+	// lengths, so stored credentials never render as empty fields.
+	const accessKeyMask = getSavedApiKeyMask(config?.aws?.accessKeyLength || apiConfiguration?.awsAccessKey?.length)
+	const secretKeyMask = getSavedApiKeyMask(config?.aws?.secretKeyLength || apiConfiguration?.awsSecretKey?.length)
+	const sessionTokenMask = getSavedApiKeyMask(config?.aws?.sessionTokenLength || apiConfiguration?.awsSessionToken?.length)
 	const handleAwsSecretChange = (
 		field: "accessKey" | "secretKey" | "sessionToken",
 		value: string,

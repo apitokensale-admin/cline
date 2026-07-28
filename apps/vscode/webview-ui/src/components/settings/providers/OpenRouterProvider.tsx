@@ -63,10 +63,10 @@ export const OpenRouterProvider = ({ showModelOptions, isPopup, currentMode }: O
 	const { apiConfiguration } = useExtensionState()
 	const { config, write } = useProviderConfig("openrouter")
 	const [openRouterApiKey, setOpenRouterApiKey] = useState(apiConfiguration?.openRouterApiKey || "")
-	const apiKeyLength = config?.apiKeyLength || apiConfiguration?.openRouterApiKey?.length
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
-		apiKeyLength,
+		apiKeyLength: config?.apiKeyLength,
 		onApiKeyChange: setOpenRouterApiKey,
+		providerId: "openrouter",
 		providerName: "OpenRouter",
 		write,
 	})

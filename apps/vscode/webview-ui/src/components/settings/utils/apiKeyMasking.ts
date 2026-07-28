@@ -5,12 +5,14 @@ export function getSavedApiKeyMask(apiKeyLength: number | undefined): string {
 }
 
 export function sanitizeMaskedApiKeyInput(value: string, savedMask: string): string | undefined {
-	if (!savedMask || !value.includes(SAVED_API_KEY_MASK_CHARACTER)) {
-		return value
-	}
-
+	// Unchanged input (including empty-to-empty) is a no-op: writing "" for a
+	// field that never held a key would needlessly clear the stored secret.
 	if (value === savedMask) {
 		return undefined
+	}
+
+	if (!savedMask || !value.includes(SAVED_API_KEY_MASK_CHARACTER)) {
+		return value
 	}
 
 	return value.split(SAVED_API_KEY_MASK_CHARACTER).join("")

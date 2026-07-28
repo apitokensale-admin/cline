@@ -2,6 +2,7 @@ import { QwenApiRegions } from "@shared/api"
 import { Mode } from "@shared/storage/types"
 import { VSCodeDropdown, VSCodeOption } from "@vscode/webview-ui-toolkit/react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { useStaticProviderSelection } from "@/hooks/useStaticProviderSelection"
 import { DROPDOWN_Z_INDEX } from "../ApiOptions"
 import { ApiKeyField } from "../common/ApiKeyField"
@@ -9,6 +10,9 @@ import { ModelInfoView } from "../common/ModelInfoView"
 import { DropdownContainer, ModelSelector } from "../common/ModelSelector"
 import ThinkingBudgetSlider from "../ThinkingBudgetSlider"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "qwen"
 
 const SUPPORTED_THINKING_MODELS = [
 	"qwen3-235b-a22b",
@@ -47,10 +51,17 @@ export const QwenProvider = ({ showModelOptions, isPopup, currentMode }: QwenPro
 	// (china vs international) happens upstream — the webview sees a
 	// single catalog per render.
 	const { models, selectedModelId, selectedModelInfo, hideUsageCost } = useStaticProviderSelection(
-		"qwen",
+		PROVIDER_ID,
 		apiConfiguration,
 		currentMode,
 	)
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "Qwen",
+		write,
+	})
 
 	return (
 		<div>
@@ -84,8 +95,8 @@ export const QwenProvider = ({ showModelOptions, isPopup, currentMode }: QwenPro
 			</p>
 
 			<ApiKeyField
-				initialValue={apiConfiguration?.qwenApiKey || ""}
-				onChange={(value) => handleFieldChange("qwenApiKey", value)}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				providerName="Qwen"
 				signupUrl="https://bailian.console.aliyun.com/"
 			/>

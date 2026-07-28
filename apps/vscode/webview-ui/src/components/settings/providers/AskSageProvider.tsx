@@ -2,12 +2,16 @@ import { type ModelInfo } from "@shared/api"
 import { Mode } from "@shared/storage/types"
 import { useEffect, useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
+import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { useStaticProviderSelection } from "@/hooks/useStaticProviderSelection"
 import { ApiKeyField } from "../common/ApiKeyField"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import { ModelInfoView } from "../common/ModelInfoView"
 import { ModelSelector } from "../common/ModelSelector"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
+import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+
+const PROVIDER_ID = "asksage"
 
 /**
  * Props for the AskSageProvider component
@@ -32,11 +36,18 @@ export const AskSageProvider = ({ showModelOptions, isPopup, currentMode }: AskS
 	const { apiConfiguration } = useExtensionState()
 	const { handleFieldChange, handleModeFieldChange } = useApiConfigurationHandlers()
 	const { models, selectedModelId, selectedModelInfo, hideUsageCost } = useStaticProviderSelection(
-		"asksage",
+		PROVIDER_ID,
 		apiConfiguration,
 		currentMode,
 	)
 	const [availableModels, setAvailableModels] = useState<Record<string, ModelInfo>>(models)
+	const { config, write } = useProviderConfig(PROVIDER_ID)
+	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
+		apiKeyLength: config?.apiKeyLength,
+		providerId: PROVIDER_ID,
+		providerName: "AskSage",
+		write,
+	})
 
 	useEffect(() => {
 		const fetchModels = async () => {
@@ -80,8 +91,8 @@ export const AskSageProvider = ({ showModelOptions, isPopup, currentMode }: AskS
 		<div>
 			<ApiKeyField
 				helpText="This key is stored locally and only used to make API requests from this extension."
-				initialValue={apiConfiguration?.asksageApiKey || ""}
-				onChange={(value) => handleFieldChange("asksageApiKey", value)}
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
 				providerName="AskSage"
 			/>
 
