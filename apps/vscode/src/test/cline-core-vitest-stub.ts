@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
 import { getGeneratedModelsForProvider, MODEL_COLLECTIONS_BY_PROVIDER_ID } from "@cline/llms"
 import { createFileReadExecutor } from "../../../../sdk/packages/core/src/extensions/tools/executors/file-read"
 
@@ -275,8 +276,14 @@ export function createConfiguredTelemetryHandle(): ConfiguredTelemetryHandle {
 	}
 }
 
+interface ProviderSettingsEntry {
+	settings: Record<string, unknown>
+	updatedAt: string
+	tokenSource: string
+}
+
 interface ProviderSettingsState {
-	providers: Record<string, Record<string, unknown>>
+	providers: Record<string, ProviderSettingsEntry>
 	lastUsedProvider?: string
 }
 
@@ -285,6 +292,13 @@ interface ProviderSettingsState {
 // (Tests isolate by using a unique dataDir per test.)
 const providerSettingsStores = new Map<string, ProviderSettingsState>()
 
+/**
+ * Mirrors the real manager's stored shape (StoredProviderSettings): entries
+ * carry { settings, updatedAt, tokenSource }, with tokenSource resolved from
+ * options → previous entry → "manual". When a filePath pointing at an existing
+ * providers.json is given, its entries seed the in-memory store so tests can
+ * pre-provision state on disk the way production does.
+ */
 export class ProviderSettingsManager {
 	private readonly filePath: string
 	private readonly state: ProviderSettingsState
@@ -294,6 +308,19 @@ export class ProviderSettingsManager {
 		let store = providerSettingsStores.get(this.filePath)
 		if (!store) {
 			store = { providers: {} }
+			if (options?.filePath) {
+				try {
+					const parsed = JSON.parse(readFileSync(options.filePath, "utf-8")) as Partial<ProviderSettingsState>
+					if (parsed && typeof parsed === "object" && parsed.providers) {
+						store = {
+							providers: structuredClone(parsed.providers),
+							lastUsedProvider: parsed.lastUsedProvider,
+						}
+					}
+				} catch {
+					// No file / invalid content — start empty, like the real manager.
+				}
+			}
 			providerSettingsStores.set(this.filePath, store)
 		}
 		this.state = store
@@ -308,23 +335,44 @@ export class ProviderSettingsManager {
 	}
 
 	getProviderSettings(providerId: string): Record<string, unknown> | undefined {
-		return this.state.providers[providerId]
+		return this.state.providers[providerId]?.settings
 	}
 
 	getLastUsedProviderSettings(): Record<string, unknown> | undefined {
-		return this.state.lastUsedProvider ? this.state.providers[this.state.lastUsedProvider] : undefined
+		return this.state.lastUsedProvider ? this.state.providers[this.state.lastUsedProvider]?.settings : undefined
 	}
 
-	saveProviderSettings(settings: Record<string, unknown>, options?: { setLastUsed?: boolean }): ProviderSettingsState {
+	saveProviderSettings(
+		settings: Record<string, unknown>,
+		options?: { setLastUsed?: boolean; tokenSource?: string },
+	): ProviderSettingsState {
 		const provider = settings.provider
 		if (typeof provider !== "string") {
 			throw new Error("provider is required")
 		}
-		this.state.providers[provider] = { ...settings }
+		const previous = this.state.providers[provider]
+		this.state.providers[provider] = {
+			settings: { ...settings },
+			updatedAt: new Date().toISOString(),
+			tokenSource: options?.tokenSource ?? previous?.tokenSource ?? "manual",
+		}
 		if (options?.setLastUsed !== false) {
 			this.state.lastUsedProvider = provider
 		}
+		this.persistToFile()
 		return this.read()
+	}
+
+	private persistToFile(): void {
+		if (this.filePath === "<default>" || !this.filePath.endsWith(".json")) {
+			return
+		}
+		try {
+			mkdirSync(dirname(this.filePath), { recursive: true })
+			writeFileSync(this.filePath, `${JSON.stringify({ version: 1, ...this.read() }, null, 2)}\n`, "utf-8")
+		} catch {
+			// Best-effort; in-memory state remains authoritative for tests.
+		}
 	}
 }
 

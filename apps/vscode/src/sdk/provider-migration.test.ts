@@ -44,12 +44,14 @@ describe("migrateProviders", () => {
 		// migrateProviders reads through the same dataDir-keyed store the SDK
 		// manager would have written during auto-migration. Seed a migrated
 		// entry to model that outcome.
-		getProviderSettingsManager(tempDir).saveProviderSettings({
-			provider: "anthropic",
-			model: "claude-sonnet-4-6",
-			apiKey: "sk-ant-legacy-key",
-			tokenSource: "migration",
-		})
+		getProviderSettingsManager(tempDir).saveProviderSettings(
+			{
+				provider: "anthropic",
+				model: "claude-sonnet-4-6",
+				apiKey: "sk-ant-legacy-key",
+			},
+			{ tokenSource: "migration" },
+		)
 
 		const result = migrateProviders(tempDir)
 		expect(result.migrated).toBe(true)
@@ -58,12 +60,14 @@ describe("migrateProviders", () => {
 	})
 
 	it("reports migrated=false when providers exist but none came from migration", () => {
-		getProviderSettingsManager(tempDir).saveProviderSettings({
-			provider: "anthropic",
-			model: "claude-sonnet-4-6",
-			apiKey: "manual-key",
-			tokenSource: "manual",
-		})
+		getProviderSettingsManager(tempDir).saveProviderSettings(
+			{
+				provider: "anthropic",
+				model: "claude-sonnet-4-6",
+				apiKey: "manual-key",
+			},
+			{ tokenSource: "manual" },
+		)
 
 		const result = migrateProviders(tempDir)
 		expect(result.migrated).toBe(false)
@@ -73,9 +77,9 @@ describe("migrateProviders", () => {
 
 	it("counts every provider in the store", () => {
 		const manager = getProviderSettingsManager(tempDir)
-		manager.saveProviderSettings({ provider: "anthropic", tokenSource: "migration" })
-		manager.saveProviderSettings({ provider: "openrouter", tokenSource: "migration" })
-		manager.saveProviderSettings({ provider: "ollama", tokenSource: "manual" })
+		manager.saveProviderSettings({ provider: "anthropic" }, { tokenSource: "migration" })
+		manager.saveProviderSettings({ provider: "openrouter" }, { tokenSource: "migration" })
+		manager.saveProviderSettings({ provider: "ollama" }, { tokenSource: "manual" })
 
 		const result = migrateProviders(tempDir)
 		expect(result.providerCount).toBe(3)
@@ -83,10 +87,7 @@ describe("migrateProviders", () => {
 	})
 
 	it("is idempotent — calling twice produces the same result", () => {
-		getProviderSettingsManager(tempDir).saveProviderSettings({
-			provider: "anthropic",
-			tokenSource: "migration",
-		})
+		getProviderSettingsManager(tempDir).saveProviderSettings({ provider: "anthropic" }, { tokenSource: "migration" })
 
 		const result1 = migrateProviders(tempDir)
 		const result2 = migrateProviders(tempDir)
