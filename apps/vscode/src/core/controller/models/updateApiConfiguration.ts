@@ -1,5 +1,6 @@
 import { Empty } from "@shared/proto/cline/common"
 import { convertProtoToApiProvider } from "@shared/proto-conversions/models/api-configuration-conversion"
+import { syncProviderSelectionToProviderSettings } from "@/sdk/provider-selection-sync"
 import { ApiHandlerOptions, ApiProvider } from "@/shared/api"
 import { UpdateApiConfigurationRequestNew } from "@/shared/proto/index.cline"
 import { Logger } from "@/shared/services/Logger"
@@ -138,13 +139,12 @@ export async function updateApiConfiguration(controller: Controller, request: Up
 			controller.stateManager.setSecretsBatch(secrets)
 		}
 		if (Object.keys(options).length > 0) {
-			controller.stateManager.setGlobalStateBatch(
-				normalizeProviderSwitchModel(
-					controller.getProviderConfigStore(),
-					controller.stateManager.getApiConfiguration(),
-					options,
-				),
-			)
+			const previousConfig = controller.stateManager.getApiConfiguration()
+			const normalizedOptions = normalizeProviderSwitchModel(controller.getProviderConfigStore(), previousConfig, options)
+			// Mirror explicit provider selections into providers.json BEFORE the
+			// globalState write (see provider-selection-sync.ts).
+			syncProviderSelectionToProviderSettings(previousConfig, { ...previousConfig, ...normalizedOptions })
+			controller.stateManager.setGlobalStateBatch(normalizedOptions)
 			await clearOrganizationForClinePassProviderSelection(controller, controller.stateManager.getApiConfiguration())
 		}
 

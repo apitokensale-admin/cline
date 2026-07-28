@@ -55,6 +55,15 @@ export async function initialize(storageContext: StorageContext): Promise<Webvie
 
 	try {
 		await StateManager.initialize(storageContext)
+		// Reconcile plan/act provider selections against providers.json before
+		// anything reads them: a crashed window can leave the stores disagreeing
+		// (see provider-reconciliation.ts). Never silently trust an unbacked value.
+		try {
+			const { reconcileProviderSelectionsOnStartup } = await import("./sdk/provider-reconciliation")
+			reconcileProviderSelectionsOnStartup(StateManager.get())
+		} catch (error) {
+			Logger.error("[Cline] Provider selection reconciliation failed:", error)
+		}
 	} catch (error) {
 		Logger.error("[Cline] CRITICAL: Failed to initialize StateManager:", error)
 		HostProvider.window.showMessage({

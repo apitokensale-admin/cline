@@ -1,6 +1,7 @@
 import { Empty } from "@shared/proto/cline/common"
 import { UpdateApiConfigurationPartialRequest } from "@shared/proto/cline/models"
 import { convertProtoToApiConfiguration } from "@shared/proto-conversions/models/api-configuration-conversion"
+import { syncProviderSelectionToProviderSettings } from "@/sdk/provider-selection-sync"
 import { Logger } from "@/shared/services/Logger"
 import type { Controller } from "../index"
 import { clearOrganizationForClinePassProviderSelection } from "./handleClinePassProviderSelection"
@@ -42,6 +43,10 @@ export async function updateApiConfigurationPartial(
 			;(updatedConfig as Record<string, any>)[field] = (newConfigValues as Record<string, any>)[field]
 		}
 		const normalizedConfig = normalizeProviderSwitchModel(controller.getProviderConfigStore(), currentConfig, updatedConfig)
+
+		// Mirror explicit provider selections into providers.json BEFORE the
+		// globalState write (see provider-selection-sync.ts).
+		syncProviderSelectionToProviderSettings(currentConfig, normalizedConfig)
 
 		// Update storage and task API model shim
 		controller.stateManager.setApiConfiguration(normalizedConfig)

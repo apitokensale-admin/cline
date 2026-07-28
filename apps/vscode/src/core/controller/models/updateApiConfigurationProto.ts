@@ -8,6 +8,7 @@ import {
 	fromProtobufOpenAiCompatibleModelInfo,
 } from "@shared/proto-conversions/models/typeConversion"
 import { OpenaiReasoningEffort } from "@shared/storage/types"
+import { syncProviderSelectionToProviderSettings } from "@/sdk/provider-selection-sync"
 import { Logger } from "@/shared/services/Logger"
 import type { Controller } from "../index"
 import { clearOrganizationForClinePassProviderSelection } from "./handleClinePassProviderSelection"
@@ -138,6 +139,11 @@ export async function updateApiConfigurationProto(
 			previousApiConfiguration,
 			convertedApiConfigurationFromProto,
 		)
+
+		// Mirror explicit provider selections into providers.json BEFORE the
+		// globalState write so the two stores are updated in a coherent order
+		// (see provider-selection-sync.ts).
+		syncProviderSelectionToProviderSettings(previousApiConfiguration, normalizedApiConfiguration)
 
 		// Update the API configuration in storage
 		controller.stateManager.setApiConfiguration(normalizedApiConfiguration)

@@ -7,6 +7,7 @@ import { TelemetrySetting } from "@shared/TelemetrySetting"
 import { ClineEnv } from "@/config"
 import { fetchRemoteConfig } from "@/core/storage/remote-config/fetch"
 import { clearRemoteConfig } from "@/core/storage/remote-config/utils"
+import { syncProviderSelectionToProviderSettings } from "@/sdk/provider-selection-sync"
 import { McpDisplayMode } from "@/shared/McpDisplayMode"
 import { Logger } from "@/shared/services/Logger"
 import { telemetryService } from "../../../services/telemetry"
@@ -51,6 +52,10 @@ export async function updateSettings(controller: Controller, request: UpdateSett
 				previousApiConfiguration,
 				convertedApiConfigurationFromProto,
 			)
+
+			// Mirror explicit provider selections into providers.json BEFORE the
+			// globalState write (see provider-selection-sync.ts).
+			syncProviderSelectionToProviderSettings(previousApiConfiguration, normalizedApiConfiguration)
 
 			controller.stateManager.setApiConfiguration(normalizedApiConfiguration)
 
