@@ -93,14 +93,15 @@ describe("reconcileProviderSelectionsOnStartup", () => {
 		expect(stateManager.getApiConfiguration().planModeApiProvider).toBe("openrouter")
 	})
 
-	it("restores the last-used provider when globalState holds an unbacked value with no selection timestamp", async () => {
-		// The exact corruption from qa-fleet-2026-07: globalState says
-		// openai-codex/gpt-5.4 (a value the user never committed — e.g. a stale
-		// value resurrected by a crashed debounced write), while providers.json
-		// only knows about openrouter.
+	it("restores the last-used provider when an unbacked value has a provably stale selection timestamp", async () => {
+		const now = Date.now()
+		// The mode provider's timestamp predates providers.json activity and its
+		// gesture-time entry no longer exists — provably stale, so the last
+		// provider the user demonstrably used wins.
 		writeGlobalState({
 			planModeApiProvider: "openai-codex",
 			planModeApiModelId: "gpt-5.4",
+			planModeApiProviderSelectedAt: now - 3_600_000,
 			actModeApiProvider: "openrouter",
 		})
 		writeProvidersFile({
@@ -109,7 +110,7 @@ describe("reconcileProviderSelectionsOnStartup", () => {
 			providers: {
 				openrouter: {
 					settings: { provider: "openrouter", model: "z-ai/glm-4.6", apiKey: "k" },
-					updatedAt: new Date().toISOString(),
+					updatedAt: new Date(now).toISOString(),
 					tokenSource: "manual",
 				},
 			},
@@ -132,6 +133,39 @@ describe("reconcileProviderSelectionsOnStartup", () => {
 		expect(onDisk.planModeApiProvider).toBe("openrouter")
 		// No entry may be manufactured for the unbacked provider.
 		expect(readProvidersFile().providers["openai-codex"]).toBeUndefined()
+	})
+
+	it("keeps (and logs) an unbacked value with no selection timestamp — it may be an older build's legitimate selection", async () => {
+		// State written by a pre-timestamp build is unrankable: reverting could
+		// just as easily discard an explicit user selection, so the guard keeps
+		// it and logs the disagreement.
+		writeGlobalState({
+			planModeApiProvider: "mistral",
+			actModeApiProvider: "openrouter",
+		})
+		writeProvidersFile({
+			version: 1,
+			lastUsedProvider: "openrouter",
+			providers: {
+				openrouter: {
+					settings: { provider: "openrouter", model: "z-ai/glm-4.6", apiKey: "k" },
+					updatedAt: new Date().toISOString(),
+					tokenSource: "manual",
+				},
+			},
+		})
+
+		const stateManager = await initStateManager()
+		const actions = reconcileProviderSelectionsOnStartup(stateManager, dataDir)
+
+		expect(actions).toEqual([
+			{
+				mode: "plan",
+				globalStateProvider: "mistral",
+				action: "kept-global-state-unverified",
+			},
+		])
+		expect(stateManager.getApiConfiguration().planModeApiProvider).toBe("mistral")
 	})
 
 	it("keeps the globalState value and heals providers.json when the selection timestamp is newest", async () => {

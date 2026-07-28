@@ -226,6 +226,40 @@ describe("migrateLegacyProviderSettings", () => {
 		expect(manager.read().providers.openrouter?.settings.apiKey).toBe("or-key");
 	});
 
+	it("does not treat the persisted sapAiCoreUseOrchestrationMode default as a SAP candidate", () => {
+		const tempDir = mkdtempSync(
+			path.join(os.tmpdir(), "core-legacy-provider-"),
+		);
+		tempDirs.push(tempDir);
+		const providersPath = path.join(tempDir, "provider-settings.json");
+		const manager = new ProviderSettingsManager({ filePath: providersPath });
+
+		// Hosts persist this settings default alongside any settings write; it
+		// must not manufacture a sapaicore entry for users who never configured
+		// SAP AI Core.
+		writeFileSync(
+			path.join(tempDir, "globalState.json"),
+			JSON.stringify(
+				{ mode: "act", sapAiCoreUseOrchestrationMode: true },
+				null,
+				2,
+			),
+		);
+		writeFileSync(
+			path.join(tempDir, "secrets.json"),
+			JSON.stringify({ apiKey: "anthropic-key" }),
+		);
+
+		const result = migrateLegacyProviderSettings({
+			providerSettingsManager: manager,
+			dataDir: tempDir,
+		});
+
+		expect(result.migrated).toBe(true);
+		expect(manager.read().providers.sapaicore).toBeUndefined();
+		expect(manager.read().providers.anthropic).toBeDefined();
+	});
+
 	it("still migrates credential-backed providers after providers.json is live", () => {
 		const tempDir = mkdtempSync(
 			path.join(os.tmpdir(), "core-legacy-provider-"),

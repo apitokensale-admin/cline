@@ -17,11 +17,17 @@
 //     every explicit provider change) is newer than every providers.json
 //     entry, globalState IS the newest value: keep it and heal providers.json
 //     with a tokenSource:"manual" entry.
-//   - Otherwise the globalState value cannot be proven to be a user selection
-//     (e.g. resurrected by a crashed debounced write). Restore the last
-//     provider the user demonstrably used (providers.json lastUsedProvider).
-// - Every disagreement and resolution is LOGGED loudly. A provider the user
-//   did not select is never adopted silently.
+//   - When the timestamp exists but is OLDER than providers.json activity,
+//     the value is provably stale (its gesture-time entry has since been
+//     removed/replaced): restore the last provider the user demonstrably used
+//     (providers.json lastUsedProvider).
+//   - When NO timestamp exists the value cannot be ranked (it may be a
+//     legitimate selection written by an older build), so it is kept — but
+//     the disagreement is logged loudly every startup until the user commits
+//     a selection through the current build.
+// - Every disagreement and resolution is LOGGED. A provider the user did not
+//   select is never adopted silently, and an explicit selection is never
+//   reverted unless a newer coherent value provably exists.
 
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
@@ -136,22 +142,27 @@ export function reconcileProviderSelectionsOnStartup(
 
 		const lastUsed = providersFile.lastUsedProvider
 		const lastUsedEntry = lastUsed ? providers[lastUsed] : undefined
-		if (lastUsed && lastUsedEntry) {
-			// The globalState value cannot be proven to be an explicit user
-			// selection (no timestamp, or older than providers.json activity).
-			// Restore the last provider the user demonstrably used instead of
-			// silently adopting an unbacked value.
+		if (selectedAt !== undefined && lastUsed && lastUsedEntry) {
+			// The selection timestamp exists but is older than providers.json
+			// activity: the value is provably stale (a current-build selection
+			// would have created its entry at gesture time). Restore the last
+			// provider the user demonstrably used instead of silently adopting
+			// an unbacked value.
 			const restoredProvider = toLegacyApiProvider(lastUsed)
 			Logger.error(
-				`[ProviderReconciliation] Store disagreement for ${mode} mode: globalState says '${globalStateProvider}' but providers.json has no such entry and its newest coherent provider is '${lastUsed}' (updatedAt ${lastUsedEntry.updatedAt ?? "unknown"}). Restoring '${restoredProvider}' — the unbacked value was NOT selected by the user in this store's history.`,
+				`[ProviderReconciliation] Store disagreement for ${mode} mode: globalState says '${globalStateProvider}' (selected at ${new Date(selectedAt).toISOString()}) but providers.json has no such entry and newer coherent state exists ('${lastUsed}', updatedAt ${lastUsedEntry.updatedAt ?? "unknown"}). Restoring '${restoredProvider}'.`,
 			)
 			stateManager.setGlobalState(providerKey as "planModeApiProvider" | "actModeApiProvider", restoredProvider)
 			actions.push({ mode, globalStateProvider, action: "restored-last-used-provider", restoredProvider })
 			continue
 		}
 
+		// No timestamp (state written by an older build) or no coherent
+		// alternative: the value cannot be ranked against providers.json, so
+		// keep it — reverting could just as easily discard a legitimate
+		// selection. Log the disagreement loudly instead.
 		Logger.warn(
-			`[ProviderReconciliation] ${mode} mode provider '${globalStateProvider}' has no providers.json entry and no coherent alternative exists; keeping it (unverified).`,
+			`[ProviderReconciliation] ${mode} mode provider '${globalStateProvider}' has no providers.json entry and cannot be verified (no selection timestamp${lastUsed ? `; last used provider is '${lastUsed}'` : ""}); keeping it. If this provider was not explicitly selected, re-select the intended provider in settings.`,
 		)
 		actions.push({ mode, globalStateProvider, action: "kept-global-state-unverified" })
 	}

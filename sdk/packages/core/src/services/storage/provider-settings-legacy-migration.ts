@@ -730,13 +730,16 @@ function collectCandidateProviderIds(
 		candidates.add("cline");
 	}
 	if (trimNonEmpty(legacySecrets.ocaApiKey)) candidates.add("oca");
+	// Note: sapAiCoreUseOrchestrationMode is deliberately NOT a candidate
+	// signal — it has a non-undefined default that hosts persist alongside any
+	// settings write, which used to manufacture a "migration" sapaicore entry
+	// for users who never configured SAP AI Core.
 	if (
 		trimNonEmpty(legacySecrets.sapAiCoreClientId) ||
 		trimNonEmpty(legacySecrets.sapAiCoreClientSecret) ||
 		trimNonEmpty(legacyGlobalState.sapAiCoreTokenUrl) ||
 		trimNonEmpty(legacyGlobalState.sapAiCoreBaseUrl) ||
-		trimNonEmpty(legacyGlobalState.sapAiResourceGroup) ||
-		legacyGlobalState.sapAiCoreUseOrchestrationMode !== undefined
+		trimNonEmpty(legacyGlobalState.sapAiResourceGroup)
 	) {
 		candidates.add("sapaicore");
 	}
