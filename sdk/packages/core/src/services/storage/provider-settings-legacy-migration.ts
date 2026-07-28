@@ -669,15 +669,27 @@ function resolveLegacyCustomProviderRegistration(
 function collectCandidateProviderIds(
 	legacyGlobalState: LegacyGlobalState,
 	legacySecrets: LegacySecrets,
+	options: { includeSelectionOnlyCandidates: boolean },
 ): Set<string> {
 	const candidates = new Set<string>();
-	for (const maybeProvider of [
-		legacyGlobalState.actModeApiProvider,
-		legacyGlobalState.planModeApiProvider,
-	]) {
-		const provider = trimNonEmpty(maybeProvider);
-		if (provider) {
-			candidates.add(provider);
+	// Providers referenced only by the current plan/act selection (no legacy
+	// credentials) are migration candidates ONLY on the first migration into an
+	// empty providers.json. After that, providers.json is live: the selection
+	// fields in globalState.json are actively written by the extension, and
+	// re-sweeping them here would manufacture entries for values the user may
+	// never have committed (e.g. a stale provider left behind by a crashed
+	// window) and mislabel explicit selections as tokenSource:"migration".
+	// Post-first-run, entries for new selections are created at gesture time by
+	// the host (tokenSource:"manual").
+	if (options.includeSelectionOnlyCandidates) {
+		for (const maybeProvider of [
+			legacyGlobalState.actModeApiProvider,
+			legacyGlobalState.planModeApiProvider,
+		]) {
+			const provider = trimNonEmpty(maybeProvider);
+			if (provider) {
+				candidates.add(provider);
+			}
 		}
 	}
 	if (trimNonEmpty(legacySecrets.apiKey)) candidates.add("anthropic");
@@ -746,7 +758,11 @@ export function migrateLegacyProviderSettings(
 
 	const { globalState, secrets } = legacyStorage;
 	const mode: LegacyMode = globalState.mode === "plan" ? "plan" : "act";
-	const candidates = collectCandidateProviderIds(globalState, secrets);
+	const isFirstMigration =
+		Object.keys(existing.providers).length === 0 && !existing.lastUsedProvider;
+	const candidates = collectCandidateProviderIds(globalState, secrets, {
+		includeSelectionOnlyCandidates: isFirstMigration,
+	});
 	const next = emptyStoredProviderSettings();
 	next.providers = { ...existing.providers };
 	next.lastUsedProvider = existing.lastUsedProvider;

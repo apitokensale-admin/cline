@@ -160,6 +160,104 @@ describe("migrateLegacyProviderSettings", () => {
 		expect(manager.read().providers.anthropic?.tokenSource).toBe("migration");
 	});
 
+	it("migrates selection-only providers (no legacy credentials) on first migration", () => {
+		const tempDir = mkdtempSync(
+			path.join(os.tmpdir(), "core-legacy-provider-"),
+		);
+		tempDirs.push(tempDir);
+		const providersPath = path.join(tempDir, "provider-settings.json");
+		const manager = new ProviderSettingsManager({ filePath: providersPath });
+
+		writeFileSync(
+			path.join(tempDir, "globalState.json"),
+			JSON.stringify({ mode: "plan", planModeApiProvider: "mistral" }, null, 2),
+		);
+		writeFileSync(path.join(tempDir, "secrets.json"), JSON.stringify({}));
+
+		const result = migrateLegacyProviderSettings({
+			providerSettingsManager: manager,
+			dataDir: tempDir,
+		});
+
+		expect(result.migrated).toBe(true);
+		expect(manager.read().providers.mistral).toBeDefined();
+		expect(manager.read().providers.mistral?.tokenSource).toBe("migration");
+	});
+
+	it("does not manufacture entries from selection-only providers once providers.json is live", () => {
+		const tempDir = mkdtempSync(
+			path.join(os.tmpdir(), "core-legacy-provider-"),
+		);
+		tempDirs.push(tempDir);
+		const providersPath = path.join(tempDir, "provider-settings.json");
+		const manager = new ProviderSettingsManager({ filePath: providersPath });
+
+		// providers.json is already live (a previous migration or manual setup).
+		manager.saveProviderSettings({
+			provider: "openrouter",
+			model: "z-ai/glm-4.6",
+			apiKey: "or-key",
+		});
+
+		// globalState references a provider with no credentials anywhere — e.g.
+		// a stale value left behind by a crashed window mid-write. The sweep
+		// must NOT legitimize it by creating a providers.json entry.
+		writeFileSync(
+			path.join(tempDir, "globalState.json"),
+			JSON.stringify(
+				{
+					mode: "plan",
+					planModeApiProvider: "openai-codex",
+					planModeApiModelId: "gpt-5.4",
+				},
+				null,
+				2,
+			),
+		);
+		writeFileSync(path.join(tempDir, "secrets.json"), JSON.stringify({}));
+
+		const result = migrateLegacyProviderSettings({
+			providerSettingsManager: manager,
+			dataDir: tempDir,
+		});
+
+		expect(result.migrated).toBe(false);
+		expect(manager.read().providers["openai-codex"]).toBeUndefined();
+		expect(manager.read().providers.openrouter?.settings.apiKey).toBe("or-key");
+	});
+
+	it("still migrates credential-backed providers after providers.json is live", () => {
+		const tempDir = mkdtempSync(
+			path.join(os.tmpdir(), "core-legacy-provider-"),
+		);
+		tempDirs.push(tempDir);
+		const providersPath = path.join(tempDir, "provider-settings.json");
+		const manager = new ProviderSettingsManager({ filePath: providersPath });
+
+		manager.saveProviderSettings({
+			provider: "openrouter",
+			model: "z-ai/glm-4.6",
+			apiKey: "or-key",
+		});
+
+		writeFileSync(path.join(tempDir, "globalState.json"), JSON.stringify({}));
+		writeFileSync(
+			path.join(tempDir, "secrets.json"),
+			JSON.stringify({ geminiApiKey: "legacy-gemini-key" }),
+		);
+
+		const result = migrateLegacyProviderSettings({
+			providerSettingsManager: manager,
+			dataDir: tempDir,
+		});
+
+		expect(result.migrated).toBe(true);
+		expect(manager.getProviderSettings("gemini")?.apiKey).toBe(
+			"legacy-gemini-key",
+		);
+		expect(manager.read().providers.gemini?.tokenSource).toBe("migration");
+	});
+
 	it("migrates legacy OpenAI Codex OAuth credentials", () => {
 		const tempDir = mkdtempSync(
 			path.join(os.tmpdir(), "core-legacy-provider-"),
